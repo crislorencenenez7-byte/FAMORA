@@ -173,6 +173,10 @@ fun FamoraApp(activity: Activity) {
                     Header()
                 }
 
+                item {
+                    FAMORAUpdateCard(activity)
+                }
+
                 if (message.isNotBlank()) {
                     item {
                         Text(
