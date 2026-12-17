@@ -15,6 +15,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -37,6 +40,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 val Navy = Color(0xFF101B32)
 val NavyCard = Color(0xFF1A2945)
@@ -430,22 +434,12 @@ fun FamoraApp(activity: Activity) {
         AddChoreDialog(
             activity = activity,
             onDismiss = { showAddDialog = false },
-            onSave = { member, task, hour, minute ->
-                val calendar = Calendar.getInstance().apply {
-                    set(Calendar.HOUR_OF_DAY, hour)
-                    set(Calendar.MINUTE, minute)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                    if (timeInMillis <= System.currentTimeMillis()) {
-                        add(Calendar.DAY_OF_YEAR, 1)
-                    }
-                }
-
+            onSave = { member, task, startMillis ->
                 val chore = Chore(
                     id = System.currentTimeMillis(),
                     member = member,
                     task = task,
-                    timeMillis = calendar.timeInMillis
+                    timeMillis = startMillis
                 )
 
                 chores.add(chore)
@@ -465,20 +459,32 @@ private fun Header() {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "FAMORA",
-                color = Gold,
-                fontSize = 29.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.sp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.famora_logo),
+                contentDescription = "FAMORA official logo",
+                modifier = Modifier.size(58.dp),
+                contentScale = ContentScale.Fit
             )
-            Text(
-                "FAMILY MANAGEMENT",
-                color = Muted,
-                fontSize = 9.sp,
-                letterSpacing = 2.sp
-            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "FAMORA",
+                    color = Gold,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 2.sp
+                )
+                Text(
+                    "FAMILY MANAGEMENT",
+                    color = Muted,
+                    fontSize = 8.sp,
+                    letterSpacing = 1.5.sp
+                )
+            }
         }
 
         Box(
@@ -631,12 +637,12 @@ private fun ChoreCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = NavyCard)
     ) {
         Column(
-            modifier = Modifier.padding(15.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
@@ -654,7 +660,7 @@ private fun ChoreCard(
                         chore.task,
                         color = if (chore.completed) Muted else SoftWhite,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp
+                        fontSize = 16.sp
                     )
                     Text(
                         "Assigned to: ${chore.member}",
@@ -664,27 +670,48 @@ private fun ChoreCard(
                 }
 
                 Text(
-                    if (chore.completed) "DONE" else "PENDING",
+                    if (chore.completed) "DONE" else "CHORE",
                     color = if (chore.completed) Green else Gold,
-                    fontSize = 9.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(15.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Navy.copy(alpha = 0.75f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        "START DATE & TIME",
+                        color = Gold,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        SimpleDateFormat(
+                            "MMM d, h:mm a",
+                            Locale.US
+                        ).format(Date(chore.timeMillis)),
+                        color = SoftWhite,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    ChoreCountdown(chore)
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    SimpleDateFormat(
-                        "EEE, MMM d • h:mm a",
-                        Locale.US
-                    ).format(Date(chore.timeMillis)),
-                    color = Gold,
-                    fontSize = 11.sp
-                )
-
                 Text(
                     "Delete / Alisin",
                     color = Color(0xFFFF9B9B),
@@ -694,6 +721,58 @@ private fun ChoreCard(
             }
         }
     }
+}
+
+@Composable
+private fun ChoreCountdown(chore: Chore) {
+    var now by remember {
+        mutableLongStateOf(System.currentTimeMillis())
+    }
+
+    LaunchedEffect(chore.id, chore.timeMillis, chore.completed) {
+        while (!chore.completed && System.currentTimeMillis() < chore.timeMillis) {
+            now = System.currentTimeMillis()
+            delay(1000)
+        }
+        now = System.currentTimeMillis()
+    }
+
+    val remaining = chore.timeMillis - now
+
+    val label = when {
+        chore.completed -> "✓ COMPLETED"
+        remaining <= 0 -> "● STARTED — TIME TO DO THIS CHORE"
+        else -> {
+            val seconds = remaining / 1000
+            val days = seconds / 86400
+            val hours = (seconds % 86400) / 3600
+            val minutes = (seconds % 3600) / 60
+            val secs = seconds % 60
+            val countdown = if (days > 0) {
+                "${days}d ${hours}h ${minutes}m"
+            } else {
+                String.format(
+                    Locale.US,
+                    "%02dh %02dm %02ds",
+                    hours,
+                    minutes,
+                    secs
+                )
+            }
+            "⏳ STARTS IN  $countdown"
+        }
+    }
+
+    Text(
+        label,
+        color = when {
+            chore.completed -> Green
+            remaining <= 0 -> Gold
+            else -> Muted
+        },
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold
+    )
 }
 
 @Composable
@@ -726,93 +805,178 @@ private fun EmptyState(title: String, description: String) {
 private fun AddChoreDialog(
     activity: Activity,
     onDismiss: () -> Unit,
-    onSave: (String, String, Int, Int) -> Unit
+    onSave: (String, String, Long) -> Unit
 ) {
     var member by remember { mutableStateOf("") }
     var task by remember { mutableStateOf("") }
-    var hour by remember { mutableIntStateOf(18) }
-    var minute by remember { mutableIntStateOf(0) }
-    var selectedTime by remember { mutableStateOf("6:00 PM") }
+
+    val initialStart = remember {
+        Calendar.getInstance().apply {
+            add(Calendar.HOUR_OF_DAY, 1)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
+
+    var startMillis by remember { mutableLongStateOf(initialStart) }
     var error by remember { mutableStateOf("") }
+
+    val startLabel = remember(startMillis) {
+        SimpleDateFormat("MMM d, h:mm a", Locale.US)
+            .format(Date(startMillis))
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = NavyCard,
+        shape = RoundedCornerShape(26.dp),
         title = {
-            Column {
-                Text("CREATE A CHORE", color = Gold, fontWeight = FontWeight.Bold)
-                Text("Magdagdag ng gawain", color = Muted, fontSize = 12.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    "✦  CREATE A CHORE",
+                    color = Gold,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 19.sp
+                )
+                Text(
+                    "Assign a task and set when it begins.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+                Text(
+                    "Magtalaga ng gawain at pumili ng simula.",
+                    color = Muted,
+                    fontSize = 11.sp
+                )
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                 OutlinedTextField(
                     value = member,
                     onValueChange = { member = it },
                     label = { Text("Family member / Pangalan") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
 
                 OutlinedTextField(
                     value = task,
                     onValueChange = { task = it },
-                    label = { Text("Chore / Gawain") },
+                    label = { Text("Chore name / Gawain") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
                 )
 
-                OutlinedButton(
-                    onClick = {
-                        TimePickerDialog(
-                            activity,
-                            { _, h, m ->
-                                hour = h
-                                minute = m
-                                val cal = Calendar.getInstance().apply {
-                                    set(Calendar.HOUR_OF_DAY, h)
-                                    set(Calendar.MINUTE, m)
-                                }
-                                selectedTime = SimpleDateFormat(
-                                    "h:mm a",
-                                    Locale.US
-                                ).format(cal.time)
-                            },
-                            hour,
-                            minute,
-                            false
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(17.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Navy
+                    )
                 ) {
-                    Text("Choose reminder time: $selectedTime")
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Text(
+                            "START DATE & TIME",
+                            color = Gold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp
+                        )
+                        Text(
+                            startLabel,
+                            color = SoftWhite,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "The chore and reminder begin at this exact time.",
+                            color = Muted,
+                            fontSize = 11.sp
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val selected = Calendar.getInstance().apply {
+                                    timeInMillis = startMillis
+                                }
+                                DatePickerDialog(
+                                    activity,
+                                    { _, year, month, day ->
+                                        val chosenDate = Calendar.getInstance().apply {
+                                            timeInMillis = startMillis
+                                            set(Calendar.YEAR, year)
+                                            set(Calendar.MONTH, month)
+                                            set(Calendar.DAY_OF_MONTH, day)
+                                        }
+
+                                        TimePickerDialog(
+                                            activity,
+                                            { _, hour, minute ->
+                                                chosenDate.set(Calendar.HOUR_OF_DAY, hour)
+                                                chosenDate.set(Calendar.MINUTE, minute)
+                                                chosenDate.set(Calendar.SECOND, 0)
+                                                chosenDate.set(Calendar.MILLISECOND, 0)
+                                                startMillis = chosenDate.timeInMillis
+                                                error = ""
+                                            },
+                                            chosenDate.get(Calendar.HOUR_OF_DAY),
+                                            chosenDate.get(Calendar.MINUTE),
+                                            false
+                                        ).show()
+                                    },
+                                    selected.get(Calendar.YEAR),
+                                    selected.get(Calendar.MONTH),
+                                    selected.get(Calendar.DAY_OF_MONTH)
+                                ).show()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("CHOOSE DATE & TIME")
+                        }
+                    }
                 }
 
                 if (error.isNotBlank()) {
-                    Text(error, color = Color(0xFFFF9B9B), fontSize = 12.sp)
+                    Text(
+                        error,
+                        color = Color(0xFFFF9B9B),
+                        fontSize = 12.sp
+                    )
                 }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
-                    if (member.isBlank() || task.isBlank()) {
-                        error = "Please complete both fields. Pakikumpleto."
-                    } else {
-                        onSave(member.trim(), task.trim(), hour, minute)
+                    when {
+                        member.isBlank() || task.isBlank() ->
+                            error = "Please enter the member and chore name."
+
+                        startMillis <= System.currentTimeMillis() ->
+                            error = "Choose a future start date and time."
+
+                        else ->
+                            onSave(member.trim(), task.trim(), startMillis)
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Gold,
                     contentColor = Navy
-                )
+                ),
+                shape = RoundedCornerShape(13.dp)
             ) {
-                Text("SAVE CHORE / I-SAVE", fontWeight = FontWeight.Bold)
+                Text("SAVE CHORE", fontWeight = FontWeight.ExtraBold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel / Kanselahin", color = Muted)
+                Text("CANCEL", color = Muted)
             }
         }
     )
