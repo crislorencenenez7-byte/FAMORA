@@ -38,13 +38,13 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val Navy = Color(0xFF101B32)
-private val NavyCard = Color(0xFF1A2945)
+val Navy = Color(0xFF101B32)
+val NavyCard = Color(0xFF1A2945)
 private val NavyLight = Color(0xFF263957)
-private val Gold = Color(0xFFE2BD70)
+val Gold = Color(0xFFE2BD70)
 private val GoldDark = Color(0xFFC69A43)
-private val SoftWhite = Color(0xFFF4F6FA)
-private val Muted = Color(0xFFB7C3D6)
+val SoftWhite = Color(0xFFF4F6FA)
+val Muted = Color(0xFFB7C3D6)
 private val Green = Color(0xFF80D8A5)
 
 data class Chore(
