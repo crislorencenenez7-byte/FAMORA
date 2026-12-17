@@ -7,6 +7,8 @@ import android.app.DatePickerDialog
 import android.app.PendingIntent
 import android.app.TimePickerDialog
 import android.content.Context
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -74,6 +76,43 @@ fun FamoraApp(activity: Activity) {
     val chores = remember {
         mutableStateListOf<Chore>().apply {
             addAll(loadChores(activity))
+        }
+    }
+
+    DisposableEffect(activity) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val completedId = intent.getLongExtra("choreId", -1L)
+                if (completedId < 0L) return
+
+                val index = chores.indexOfFirst { it.id == completedId }
+                if (index >= 0 && !chores[index].completed) {
+                    val updated = chores[index].copy(completed = true)
+                    chores[index] = updated
+                    saveChores(activity, chores)
+                    cancelChoreAlarm(activity, updated)
+                }
+            }
+        }
+
+        val filter = IntentFilter("com.famora.CHORE_COMPLETED")
+
+        if (Build.VERSION.SDK_INT >= 33) {
+            activity.registerReceiver(
+                receiver,
+                filter,
+                Context.RECEIVER_NOT_EXPORTED
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            activity.registerReceiver(receiver, filter)
+        }
+
+        onDispose {
+            try {
+                activity.unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -1035,10 +1074,9 @@ private fun scheduleChore(context: Context, chore: Chore) {
 
     val intent = Intent(context, AlarmReceiver::class.java).apply {
         action = "com.famora.CHORE.${chore.id}"
-        putExtra(
-            "task",
-            "${chore.member}, oras na para sa ${chore.task}! Time for your chore."
-        )
+        putExtra("choreId", chore.id)
+        putExtra("task", chore.task)
+        putExtra("member", chore.member)
     }
 
     val pendingIntent = PendingIntent.getBroadcast(
